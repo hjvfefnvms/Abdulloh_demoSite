@@ -518,6 +518,7 @@ nav ul li a.active {
     color: #64748b;
     font-size: 16px;
     margin-bottom: 25px;
+    white-space: pre-line;
 }
 
 .close-modal {

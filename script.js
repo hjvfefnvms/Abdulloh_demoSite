@@ -1,31 +1,32 @@
-let cartCount = 0;
-let wishlistCount = 0;
+// State (memory + localStorage)
+let cart = JSON.parse(localStorage.getItem('toy_cart')) || [];
+let wishlist = JSON.parse(localStorage.getItem('toy_wishlist')) || [];
 
-function addToCart(productName, price) {
-    cartCount++;
-    document.getElementById('cart-count').innerText = cartCount;
-    document.getElementById('modal-title').innerText = "Added to Cart! 🛒";
-    document.getElementById('modal-text').innerText = `${productName} ($${price}) has been successfully added to your shopping cart.`;
-    document.getElementById('modal').style.display = 'flex';
+// Initial render
+updateCartCount();
+updateWishlistCount();
+
+// ---------- Helpers ----------
+function saveCart() {
+    localStorage.setItem('toy_cart', JSON.stringify(cart));
 }
 
-function addToWishlist(productName) {
-    wishlistCount++;
-    document.getElementById('wishlist-count').innerText = wishlistCount;
-    document.getElementById('modal-title').innerText = "Added to Wishlist! ❤️";
-    document.getElementById('modal-text').innerText = `${productName} has been added to your favorite items.`;
-    document.getElementById('modal').style.display = 'flex';
+function saveWishlist() {
+    localStorage.setItem('toy_wishlist', JSON.stringify(wishlist));
 }
 
-function openCart() {
-    document.getElementById('modal-title').innerText = "Your Shopping Cart 🛒";
-    document.getElementById('modal-text').innerText = `You currently have ${cartCount} items in your cart.`;
-    document.getElementById('modal').style.display = 'flex';
+function updateCartCount() {
+    const count = cart.reduce((sum, item) => sum + item.qty, 0);
+    document.getElementById('cart-count').innerText = count;
 }
 
-function openWishlist() {
-    document.getElementById('modal-title').innerText = "Your Wishlist ❤️";
-    document.getElementById('modal-text').innerText = `You currently have ${wishlistCount} items saved in your wishlist.`;
+function updateWishlistCount() {
+    document.getElementById('wishlist-count').innerText = wishlist.length;
+}
+
+function showModal(title, text) {
+    document.getElementById('modal-title').innerText = title;
+    document.getElementById('modal-text').innerText = text;
     document.getElementById('modal').style.display = 'flex';
 }
 
@@ -34,17 +35,111 @@ function closeModal() {
 }
 
 function scrollToSection(sectionId) {
-    document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth' });
+    const el = document.getElementById(sectionId);
+    if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+    }
 }
 
+// ---------- Cart actions ----------
+function addToCart(productName, price) {
+    const existing = cart.find(item => item.name === productName);
+    if (existing) {
+        existing.qty += 1;
+    } else {
+        cart.push({ name: productName, price, qty: 1 });
+    }
+    saveCart();
+    updateCartCount();
+    showModal('Added to Cart! 🛒', `${productName} ($${price.toFixed(2)}) has been successfully added to your shopping cart.`);
+}
+
+function openCart() {
+    if (cart.length === 0) {
+        showModal('Your Shopping Cart 🛒', 'Your cart is currently empty.');
+        return;
+    }
+
+    const lines = cart.map(item => `• ${item.name} — $${item.price.toFixed(2)} x ${item.qty}`);
+    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+    const text =
+        'Items in your cart:\n\n' +
+        lines.join('\n') +
+        `\n\nTotal: $${total.toFixed(2)}`;
+
+    showModal('Your Shopping Cart 🛒', text);
+}
+
+// ---------- Wishlist actions ----------
+function addToWishlist(productName) {
+    if (!wishlist.includes(productName)) {
+        wishlist.push(productName);
+        saveWishlist();
+        updateWishlistCount();
+        showModal('Added to Wishlist! ❤️', `${productName} has been added to your favorite items.`);
+    } else {
+        showModal('Already in Wishlist! ❤️', `${productName} is already in your wishlist.`);
+    }
+}
+
+function openWishlist() {
+    if (wishlist.length === 0) {
+        showModal('Your Wishlist ❤️', 'Your wishlist is currently empty.');
+        return;
+    }
+
+    const text = 'Your favorite items:\n\n• ' + wishlist.join('\n• ');
+    showModal('Your Wishlist ❤️', text);
+}
+
+// ---------- Category filter ----------
 function filterCategory(categoryName) {
-    document.getElementById('modal-title').innerText = "Category Filter";
-    document.getElementById('modal-text').innerText = `Filtering products for category: ${categoryName.toUpperCase()}`;
-    document.getElementById('modal').style.display = 'flex';
+    showModal('Category Filter', `Filtering products for category: ${categoryName.toUpperCase()}`);
 }
 
+// ---------- Newsletter ----------
 function subscribeNewsletter() {
-    document.getElementById('modal-title').innerText = "Successfully Subscribed! 🎉";
-    document.getElementById('modal-text').innerText = "Thank you for joining our newsletter. Special gifts are on the way!";
-    document.getElementById('modal').style.display = 'flex';
+    const input = document.querySelector('.newsletter-box input[type="email"]');
+    const email = input ? input.value.trim() : '';
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showModal('Invalid Email', 'Please enter a valid email address to subscribe.');
+        return;
+    }
+
+    showModal('Successfully Subscribed! 🎉', 'Thank you for joining our newsletter. Special gifts are on the way!');
+
+    if (input) input.value = '';
 }
+
+// ---------- Global / safety ----------
+// Close modal when clicking outside
+document.addEventListener('click', function (e) {
+    const modal = document.getElementById('modal');
+    if (e.target === modal) {
+        closeModal();
+    }
+});
+
+// Close modal with Escape key
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeModal();
+    }
+});
+
+// Nav links: smooth scroll + active class
+document.querySelectorAll('nav ul li a[href^="#"]').forEach(link => {
+    link.addEventListener('click', function (e) {
+        const id = this.getAttribute('href').slice(1);
+        const target = document.getElementById(id);
+        if (target) {
+            e.preventDefault();
+            scrollToSection(id);
+
+            document.querySelectorAll('nav ul li a').forEach(a => a.classList.remove('active'));
+            this.classList.add('active');
+        }
+    });
+});
