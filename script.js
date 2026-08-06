@@ -1,3 +1,6 @@
+// ---------- Telegram Bot Sozlamalari ----------
+const TELEGRAM_BOT_TOKEN = '8948826699:AAFlVVi0YWWo2Rp-YrC0DFOcU-k47Habpu0';
+const TELEGRAM_CHAT_ID = '5476230422';
 // State (memory + localStorage)
 let cart = JSON.parse(localStorage.getItem('toy_cart')) || [];
 let wishlist = JSON.parse(localStorage.getItem('toy_wishlist')) || [];
@@ -24,9 +27,32 @@ function updateWishlistCount() {
     document.getElementById('wishlist-count').innerText = wishlist.length;
 }
 
-function showModal(title, text) {
+function showModal(title, text, isCart = false) {
     document.getElementById('modal-title').innerText = title;
     document.getElementById('modal-text').innerText = text;
+
+    let checkoutBtn = document.getElementById('checkout-btn');
+
+    if (isCart) {
+        if (!checkoutBtn) {
+            checkoutBtn = document.createElement('button');
+            checkoutBtn.id = 'checkout-btn';
+            checkoutBtn.className = 'close-modal';
+            checkoutBtn.style.backgroundColor = '#10b981';
+            checkoutBtn.style.marginRight = '10px';
+            checkoutBtn.innerText = '🛍️ Buyurtma berish';
+            checkoutBtn.onclick = sendOrderToTelegram;
+            const modalContent = document.querySelector('.modal-content');
+            modalContent.insertBefore(checkoutBtn, modalContent.querySelector('.close-modal'));
+        } else {
+            checkoutBtn.style.display = 'inline-block';
+        }
+    } else {
+        if (checkoutBtn) {
+            checkoutBtn.style.display = 'none';
+        }
+    }
+
     document.getElementById('modal').style.display = 'flex';
 }
 
@@ -38,6 +64,42 @@ function scrollToSection(sectionId) {
     const el = document.getElementById(sectionId);
     if (el) {
         el.scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+// ---------- Telegram'ga Buyurtma Yuborish ----------
+async function sendOrderToTelegram() {
+    if (cart.length === 0) return;
+
+    let message = `🛒 <b>Yangi Buyurtma!</b>\n\n`;
+    cart.forEach((item, index) => {
+        message += `${index + 1}. <b>${item.name}</b> — $${item.price.toFixed(2)} x ${item.qty} ta\n`;
+    });
+
+    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    message += `\n💰 <b>Jami summa:</b> $${total.toFixed(2)}`;
+
+    try {
+        const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                chat_id: TELEGRAM_CHAT_ID,
+                text: message,
+                parse_mode: 'HTML'
+            })
+        });
+
+        if (response.ok) {
+            cart = [];
+            saveCart();
+            updateCartCount();
+            showModal('Muvaffaqiyatli! 🎉', 'Buyurtmangiz Telegram botga yuborildi!');
+        } else {
+            alert('Xatolik! Bot Token yoki Chat ID noto\'g\'ri kiritilgan.');
+        }
+    } catch (error) {
+        alert('Tarmoq xatoligi! Internetni tekshiring.');
     }
 }
 
@@ -68,7 +130,7 @@ function openCart() {
         lines.join('\n') +
         `\n\nTotal: $${total.toFixed(2)}`;
 
-    showModal('Your Shopping Cart 🛒', text);
+    showModal('Your Shopping Cart 🛒', text, true);
 }
 
 // ---------- Wishlist actions ----------
